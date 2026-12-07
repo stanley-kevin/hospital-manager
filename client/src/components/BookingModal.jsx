@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Doctors, Appointments } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { CheckIcon, AlertIcon, XIcon } from './Icons';
 
 const TIME_SLOTS = [
     { value: '09:00', label: '9:00 AM' },
@@ -11,6 +13,7 @@ const TIME_SLOTS = [
 ];
 
 export default function BookingModal({ isOpen, onClose, preselectedDoctor = null }) {
+    const { user } = useAuth();
     const [doctors, setDoctors] = useState([]);
     const [loadingDoctors, setLoadingDoctors] = useState(false);
     const [loadError, setLoadError] = useState('');
@@ -27,33 +30,43 @@ export default function BookingModal({ isOpen, onClose, preselectedDoctor = null
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
-        if (isOpen) {
-            setLoadingDoctors(true);
-            setLoadError('');
-            Doctors.getAll()
-                .then((data) => {
-                    const list = data.doctors || [];
-                    setDoctors(list);
-                    if (list.length === 0) {
-                        setLoadError('No doctors available at the moment.');
-                    }
-                })
-                .catch((err) => {
-                    setDoctors([]);
-                    setLoadError(err.message || 'Failed to load doctors. Please try again.');
-                })
-                .finally(() => setLoadingDoctors(false));
+        if (!isOpen) return;
 
-            setSuccess(false);
-            setError('');
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape' && !loading) onClose();
+        };
+        document.addEventListener('keydown', onKeyDown);
 
-            if (preselectedDoctor) {
-                setForm((f) => ({ ...f, doctorId: preselectedDoctor.id || preselectedDoctor._id || '' }));
-            } else {
-                setForm({ doctorId: '', date: '', time: '', patientName: '', patientPhone: '', reason: '' });
-            }
-        }
-    }, [isOpen, preselectedDoctor]);
+        setLoadingDoctors(true);
+        setLoadError('');
+        Doctors.getAll()
+            .then((data) => {
+                const list = data.doctors || [];
+                setDoctors(list);
+                if (list.length === 0) {
+                    setLoadError('No doctors available at the moment.');
+                }
+            })
+            .catch((err) => {
+                setDoctors([]);
+                setLoadError(err.message || 'Failed to load doctors. Please try again.');
+            })
+            .finally(() => setLoadingDoctors(false));
+
+        setSuccess(false);
+        setError('');
+
+        setForm({
+            doctorId: preselectedDoctor ? (preselectedDoctor.id || preselectedDoctor._id || '') : '',
+            date: '',
+            time: '',
+            patientName: user?.name || '',
+            patientPhone: user?.phone || '',
+            reason: '',
+        });
+
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [isOpen, preselectedDoctor, user, onClose, loading]);
 
     const handleChange = (e) => {
         setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
@@ -85,62 +98,73 @@ export default function BookingModal({ isOpen, onClose, preselectedDoctor = null
 
     if (!isOpen) return null;
 
+    const selectedDoc = doctors.find((d) => String(d.id || d._id) === String(form.doctorId));
+
     return (
-        <div className="modal" style={{ display: 'block' }}>
-            <div className="modal-overlay" onClick={onClose} />
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="booking-modal-title">
+            <div className="modal-overlay" onClick={!loading ? onClose : undefined} />
             <div className="modal-content">
                 {success ? (
-                    <div className="success-content" style={{ textAlign: 'center', padding: '2rem' }}>
-                        <div className="success-icon">✅</div>
-                        <h3>Appointment Booked Successfully!</h3>
-                        <p>Your appointment has been scheduled.</p>
-                        <button className="btn primary" onClick={onClose}>
-                            OK
+                    <div className="success-content">
+                        <div className="success-icon">
+                            <CheckIcon size={24} />
+                        </div>
+                        <h3 id="booking-modal-title">Appointment Booked Successfully</h3>
+                        <p>Your appointment has been scheduled and is awaiting confirmation.</p>
+                        <button type="button" className="btn primary" onClick={onClose}>
+                            Done
                         </button>
                     </div>
                 ) : (
                     <>
                         <div className="modal-header">
-                            <h3>Book Appointment</h3>
-                            <button className="modal-close" onClick={onClose}>
-                                &times;
+                            <h3 id="booking-modal-title">Book Appointment</h3>
+                            <button
+                                type="button"
+                                className="modal-close"
+                                onClick={onClose}
+                                aria-label="Close booking modal"
+                            >
+                                <XIcon size={18} />
                             </button>
                         </div>
                         <form className="booking-form" onSubmit={handleSubmit}>
                             <div className="form-group">
-                                <label>Doctor</label>
+                                <label htmlFor="booking-doctor">Doctor</label>
                                 {loadError && (
-                                    <div style={{ color: '#e53e3e', fontSize: '.8rem', marginBottom: '4px' }}>
-                                        ⚠️ {loadError}
+                                    <div className="error-message">
+                                        <AlertIcon size={16} />
+                                        <span>{loadError}</span>
                                     </div>
                                 )}
-                                <select name="doctorId" required value={form.doctorId} onChange={handleChange} disabled={loadingDoctors}>
-                                    <option value="">{loadingDoctors ? 'Loading doctors…' : 'Select a doctor'}</option>
+                                <select
+                                    id="booking-doctor"
+                                    name="doctorId"
+                                    required
+                                    value={form.doctorId}
+                                    onChange={handleChange}
+                                    disabled={loadingDoctors}
+                                >
+                                    <option value="">{loadingDoctors ? 'Loading doctors...' : 'Select a doctor'}</option>
                                     {doctors.map((d) => (
                                         <option key={d.id || d._id} value={d.id || d._id}>
                                             {d.name} — {d.specialty}
                                         </option>
                                     ))}
                                 </select>
-                                {form.doctorId && (
-                                    (() => {
-                                        const selectedDoc = doctors.find((d) => String(d.id || d._id) === String(form.doctorId));
-                                        if (selectedDoc) {
-                                            return (
-                                                <div style={{ fontSize: '0.8rem', color: '#718096', marginTop: '4px' }}>
-                                                    💼 <strong>Department:</strong> {selectedDoc.specialty} 
-                                                    {selectedDoc.designation ? ` | 🎓 Specialization: ${selectedDoc.designation}` : ''}
-                                                </div>
-                                            );
-                                        }
-                                        return null;
-                                    })()
+                                {selectedDoc && (
+                                    <div className="doctor-meta-hint">
+                                        Department: <strong>{selectedDoc.specialty}</strong>
+                                        {selectedDoc.designation ? ` | Specialization: ${selectedDoc.designation}` : ''}
+                                    </div>
                                 )}
                             </div>
+
                             <div className="form-row">
                                 <div className="form-group">
-                                    <label>Date</label>
+                                    <label htmlFor="booking-date">Date</label>
                                     <input
+                                        id="booking-date"
                                         type="date"
                                         name="date"
                                         required
@@ -150,8 +174,14 @@ export default function BookingModal({ isOpen, onClose, preselectedDoctor = null
                                     />
                                 </div>
                                 <div className="form-group">
-                                    <label>Time</label>
-                                    <select name="time" required value={form.time} onChange={handleChange}>
+                                    <label htmlFor="booking-time">Time</label>
+                                    <select
+                                        id="booking-time"
+                                        name="time"
+                                        required
+                                        value={form.time}
+                                        onChange={handleChange}
+                                    >
                                         <option value="">Select time</option>
                                         {TIME_SLOTS.map((s) => (
                                             <option key={s.value} value={s.value}>
@@ -161,9 +191,11 @@ export default function BookingModal({ isOpen, onClose, preselectedDoctor = null
                                     </select>
                                 </div>
                             </div>
+
                             <div className="form-group">
-                                <label>Patient Name</label>
+                                <label htmlFor="booking-patient-name">Patient Name</label>
                                 <input
+                                    id="booking-patient-name"
                                     type="text"
                                     name="patientName"
                                     required
@@ -172,9 +204,11 @@ export default function BookingModal({ isOpen, onClose, preselectedDoctor = null
                                     onChange={handleChange}
                                 />
                             </div>
+
                             <div className="form-group">
-                                <label>Phone Number</label>
+                                <label htmlFor="booking-patient-phone">Phone Number</label>
                                 <input
+                                    id="booking-patient-phone"
                                     type="tel"
                                     name="patientPhone"
                                     required
@@ -183,9 +217,11 @@ export default function BookingModal({ isOpen, onClose, preselectedDoctor = null
                                     onChange={handleChange}
                                 />
                             </div>
+
                             <div className="form-group">
-                                <label>Reason for Visit</label>
+                                <label htmlFor="booking-reason">Reason for Visit</label>
                                 <textarea
+                                    id="booking-reason"
                                     name="reason"
                                     rows={3}
                                     placeholder="Describe your symptoms"
@@ -193,11 +229,14 @@ export default function BookingModal({ isOpen, onClose, preselectedDoctor = null
                                     onChange={handleChange}
                                 />
                             </div>
+
                             {error && (
-                                <div style={{ color: '#e53e3e', marginBottom: '1rem', fontSize: '.875rem' }}>
-                                    ⚠️ {error}
+                                <div className="error-message">
+                                    <AlertIcon size={16} />
+                                    <span>{error}</span>
                                 </div>
                             )}
+
                             <div className="form-actions">
                                 <button type="button" className="btn ghost" onClick={onClose}>
                                     Cancel

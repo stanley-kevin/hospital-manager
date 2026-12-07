@@ -7,24 +7,24 @@ import {
 } from 'firebase/auth';
 import { auth } from '../services/firebase';
 import { useAuth } from '../context/AuthContext';
+import ThemeToggle from '../components/ThemeToggle';
+import { BuildingIcon, AlertIcon } from '../components/Icons';
 
 export default function Login({ initialTab = 'login' }) {
     const navigate = useNavigate();
-    const { user } = useAuth();
+    const { user, syncError } = useAuth();
     const [tab, setTab] = useState(initialTab);
     const [form, setForm] = useState({ name: '', email: '', password: '', termsAccepted: false });
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
 
-    // Sync state if initialTab prop changes (e.g. from URL changes)
     useEffect(() => {
         setTab(initialTab);
         setError('');
     }, [initialTab]);
 
-    // Redirect once Firebase + AuthContext resolves the user
     useEffect(() => {
-        if (user) navigate('/', { replace: true });
+        if (user && !user.syncFailed) navigate('/', { replace: true });
     }, [user, navigate]);
 
     const handleChange = (e) => {
@@ -65,16 +65,21 @@ export default function Login({ initialTab = 'login' }) {
     };
 
     return (
-        <div className="login-container">
-            <div className="login-card">
-                <div className="login-header">
-                    <div className="logo">🏥</div>
+        <div className="auth-page">
+            <div className="auth-theme-bar">
+                <ThemeToggle />
+            </div>
+
+            <div className="auth-card">
+                <div className="auth-header">
+                    <div className="auth-logo">
+                        <BuildingIcon size={24} />
+                    </div>
                     <h1>Hospital Management</h1>
-                    <p>{tab === 'login' ? 'Sign in to continue' : 'Create your account'}</p>
+                    <p>{tab === 'login' ? 'Sign in to manage your appointments' : 'Create your patient account'}</p>
                 </div>
 
-                {/* Tab switcher */}
-                <div style={{ display: 'flex', marginBottom: '1.5rem', borderBottom: '2px solid #e2e8f0' }}>
+                <div className="auth-tabs" role="tablist" aria-label="Authentication mode">
                     {[
                         { key: 'login', label: 'Sign In' },
                         { key: 'register', label: 'Register' },
@@ -82,17 +87,13 @@ export default function Login({ initialTab = 'login' }) {
                         <button
                             key={key}
                             type="button"
+                            role="tab"
+                            aria-selected={tab === key}
+                            className={`auth-tab${tab === key ? ' active' : ''}`}
                             onClick={() => {
                                 setTab(key);
                                 setError('');
                                 navigate(key === 'login' ? '/login' : '/register', { replace: true });
-                            }}
-                            style={{
-                                flex: 1, padding: '.6rem', border: 'none', background: 'none',
-                                cursor: 'pointer', fontWeight: tab === key ? '700' : '400',
-                                color: tab === key ? '#2b6cb0' : '#718096',
-                                borderBottom: tab === key ? '2px solid #2b6cb0' : 'none',
-                                marginBottom: '-2px', fontSize: '.95rem',
                             }}
                         >
                             {label}
@@ -100,14 +101,18 @@ export default function Login({ initialTab = 'login' }) {
                     ))}
                 </div>
 
-                <form className="login-form" onSubmit={handleSubmit}>
+                <form className="auth-form" onSubmit={handleSubmit}>
                     {tab === 'register' && (
                         <div className="form-group">
                             <label htmlFor="name">Full Name</label>
                             <input
-                                type="text" id="name" name="name" required
+                                type="text"
+                                id="name"
+                                name="name"
+                                required
                                 placeholder="Enter your full name"
-                                value={form.name} onChange={handleChange}
+                                value={form.name}
+                                onChange={handleChange}
                             />
                         </div>
                     )}
@@ -115,22 +120,31 @@ export default function Login({ initialTab = 'login' }) {
                     <div className="form-group">
                         <label htmlFor="email">Email Address</label>
                         <input
-                            type="email" id="email" name="email" required autoComplete="off"
+                            type="email"
+                            id="email"
+                            name="email"
+                            required
+                            autoComplete="off"
                             placeholder="Enter your email"
-                            value={form.email} onChange={handleChange}
+                            value={form.email}
+                            onChange={handleChange}
                         />
                     </div>
 
                     <div className="form-group">
                         <label htmlFor="password">Password</label>
                         <input
-                            type="password" id="password" name="password" required autoComplete="off"
+                            type="password"
+                            id="password"
+                            name="password"
+                            required
+                            autoComplete="off"
                             placeholder={tab === 'register' ? 'Min. 6 characters' : 'Enter your password'}
-                            value={form.password} onChange={handleChange}
+                            value={form.password}
+                            onChange={handleChange}
                         />
                     </div>
 
-                    {/* Terms & Conditions Agreement */}
                     {tab === 'register' && (
                         <div className="form-group terms-group">
                             <label className="checkbox-container">
@@ -144,7 +158,7 @@ export default function Login({ initialTab = 'login' }) {
                                 <span className="checkbox-label">
                                     I agree to the{' '}
                                     <Link to="/terms" target="_blank" rel="noopener noreferrer" className="terms-link">
-                                        Terms & Conditions
+                                        Terms &amp; Conditions
                                     </Link>{' '}
                                     and{' '}
                                     <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="privacy-link">
@@ -156,11 +170,16 @@ export default function Login({ initialTab = 'login' }) {
                         </div>
                     )}
 
-                    {error && <div className="error-message">{error}</div>}
+                    {(error || syncError) && (
+                        <div className="error-message" role="alert">
+                            <AlertIcon size={16} />
+                            <span>{error || syncError}</span>
+                        </div>
+                    )}
 
-                    <button 
-                        type="submit" 
-                        className="btn-login" 
+                    <button
+                        type="submit"
+                        className="btn primary auth-submit"
                         disabled={loading || (tab === 'register' && !form.termsAccepted)}
                     >
                         {loading ? 'Please wait...' : tab === 'login' ? 'Sign In' : 'Create Account'}

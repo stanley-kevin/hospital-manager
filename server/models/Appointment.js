@@ -1,168 +1,213 @@
-const mongoose = require('mongoose');
+/**
+ * Appointment model — PostgreSQL query helpers
+ */
+const pool = require('../config/db');
 
-const appointmentSchema = new mongoose.Schema({
-    patient_id: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    patient_firebase_uid: { type: String },
-    patient_name: { type: String, required: true },
-    patient_email: { type: String },
-    patient_phone: { type: String, required: true },
-    doctor_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Doctor', required: true },
-    doctor_name: { type: String, required: true },
-    specialty: { type: String },
-    date: { type: String, required: true },
-    time: { type: String, required: true },
-    reason: { type: String },
-    notes: { type: String },
-    status: { type: String, default: 'pending', enum: ['pending', 'confirmed', 'cancelled', 'completed'] }
-}, {
-    timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-    toJSON: { virtuals: true },
-    toObject: { virtuals: true }
-});
+function parseId(id) {
+    const num = Number(id);
+    return Number.isInteger(num) && num > 0 ? num : null;
+}
 
-// Configure Virtuals
-appointmentSchema.virtual('id').get(function() {
-    return this._id.toHexString();
-});
-
-const AppointmentModel = mongoose.model('Appointment', appointmentSchema);
-
-function toCleanJson(doc) {
-    if (!doc) return null;
-    const obj = doc.toObject();
-    obj.id = obj._id.toString();
-    if (obj.patient_id) obj.patient_id = obj.patient_id.toString();
-    if (obj.doctor_id) obj.doctor_id = obj.doctor_id.toString();
-    // Support camelCase properties for the frontend
-    obj.doctorName = obj.doctor_name;
-    obj.patientName = obj.patient_name;
-    obj.patientPhone = obj.patient_phone;
-    obj.patientEmail = obj.patient_email;
-    obj.email = obj.patient_email || '';
-    return obj;
+function formatAppointment(row) {
+    if (!row) return null;
+    const email = row.patient_email || row.patient_user_email || '';
+    return {
+        ...row,
+        doctorName: row.doctor_name,
+        patientName: row.patient_name,
+        patientPhone: row.patient_phone,
+        patientEmail: email,
+        email,
+    };
 }
 
 const Appointment = {
     async findByPatient({ userId, firebaseUid, email }) {
-        const query = {};
-        const orConditions = [];
+        const conditions = [];
+        const params = [];
+        let i = 1;
 
-        if (mongoose.Types.ObjectId.isValid(userId)) {
-            orConditions.push({ patient_id: userId });
+        const numUserId = parseId(userId);
+        if (numUserId) {
+            conditions.push(`patient_id = $${i++}`);
+            params.push(numUserId);
         }
         if (firebaseUid) {
-            orConditions.push({ patient_firebase_uid: firebaseUid });
+            conditions.push(`patient_firebase_uid = $${i++}`);
+            params.push(firebaseUid);
         }
         if (email) {
-            orConditions.push({ patient_email: email });
+            conditions.push(`patient_email = $${i++}`);
+            params.push(email);
         }
 
-        if (orConditions.length === 0) {
-            return [];
-        }
-        query.$or = orConditions;
+        if (conditions.length === 0) return [];
 
-        const docs = await AppointmentModel.find(query).sort({ created_at: -1 });
-        return docs.map(toCleanJson);
+        const sql = `SELECT * FROM appointments WHERE ${conditions.join(' OR ')} ORDER BY created_at DESC`;
+        const { rows } = await pool.query(sql, params);
+        return rows.map(formatAppointment);
+    },
+
+    async findByPatientId(patientId) {
+        const numId = parseId(patientId);
+        if (!numId) return [];
+        const { rows } = await pool.query(
+            'SELECT * FROM appointments WHERE patient_id = $1 ORDER BY date DESC, time DESC',
+            [numId]
+        );
+        return rows.map(formatAppointment);
     },
 
     async findAll({ status, date } = {}) {
-        const query = {};
-        if (status) query.status = status;
-        if (date) query.date = date;
+        const conditions = [];
+        const params = [];
+        let i = 1;
 
-        const docs = await AppointmentModel.find(query)
-            .populate('patient_id')
-            .sort({ created_at: -1 });
+        if (status) {
+            conditions.push(`a.status = $${i++}`);
+            params.push(status);
+        }
+        if (date) {
+            conditions.push(`a.date = $${i++}`);
+            params.push(date);
+        }
 
-        return docs.map((doc) => {
-            const obj = toCleanJson(doc);
-            // Replicate PostgreSQL join fields for backward compatibility
-            if (doc.patient_id) {
-                obj.patient_user_name = doc.patient_id.name;
-                obj.patient_user_email = doc.patient_id.email || doc.patient_email || '';
-                obj.patient_user_phone = doc.patient_id.phone;
-            } else {
-                obj.patient_user_name = doc.patient_name;
-                obj.patient_user_email = doc.patient_email || '';
-                obj.patient_user_phone = doc.patient_phone;
-            }
-            return obj;
-        });
+        const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+        const sql = `
+            SELECT a.*,
+                   COALESCE(u.name, a.patient_name)  AS patient_user_name,
+                   COALESCE(u.email, a.patient_email, '') AS patient_user_email,
+                   COALESCE(u.phone, a.patient_phone) AS patient_user_phone
+            FROM appointments a
+            LEFT JOIN users u ON u.id = a.patient_id
+            ${where}
+            ORDER BY a.created_at DESC
+        `;
+        const { rows } = await pool.query(sql, params);
+        return rows.map(formatAppointment);
     },
 
     async findById(id) {
-        if (!mongoose.Types.ObjectId.isValid(id)) return null;
-        const doc = await AppointmentModel.findById(id);
-        return toCleanJson(doc);
+        const numId = parseId(id);
+        if (!numId) return null;
+        const { rows } = await pool.query(
+            'SELECT * FROM appointments WHERE id = $1 LIMIT 1',
+            [numId]
+        );
+        return formatAppointment(rows[0]);
     },
 
     async findDuplicate({ doctorId, date, time }) {
-        if (!mongoose.Types.ObjectId.isValid(doctorId)) return null;
-        const doc = await AppointmentModel.findOne({
-            doctor_id: doctorId,
-            date,
-            time,
-            status: { $in: ['pending', 'confirmed'] }
-        });
-        return toCleanJson(doc);
+        const numDoctorId = parseId(doctorId);
+        if (!numDoctorId) return null;
+        const { rows } = await pool.query(
+            `SELECT * FROM appointments
+             WHERE doctor_id = $1 AND date = $2 AND time = $3
+               AND status IN ('pending', 'confirmed')
+             LIMIT 1`,
+            [numDoctorId, date, time]
+        );
+        return formatAppointment(rows[0]);
     },
 
-    async create({ patient_id, patient_firebase_uid, patient_name, patient_email, patient_phone, doctor_id, doctor_name, specialty, date, time, reason }) {
-        const doc = await AppointmentModel.create({
-            patient_id,
-            patient_firebase_uid,
-            patient_name,
-            patient_email,
-            patient_phone,
-            doctor_id,
-            doctor_name,
-            specialty,
-            date,
-            time,
-            reason
-        });
-        return toCleanJson(doc);
+    async create({
+        patient_id,
+        patient_firebase_uid,
+        patient_name,
+        patient_email,
+        patient_phone,
+        doctor_id,
+        doctor_name,
+        specialty,
+        date,
+        time,
+        reason,
+    }) {
+        const numPatientId = parseId(patient_id);
+        const numDoctorId = parseId(doctor_id);
+        const { rows } = await pool.query(
+            `INSERT INTO appointments
+               (patient_id, patient_firebase_uid, patient_name, patient_email, patient_phone,
+                doctor_id, doctor_name, specialty, date, time, reason)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+             RETURNING *`,
+            [
+                numPatientId,
+                patient_firebase_uid || null,
+                patient_name,
+                patient_email || null,
+                patient_phone,
+                numDoctorId,
+                doctor_name,
+                specialty || null,
+                date,
+                time,
+                reason || null,
+            ]
+        );
+        return formatAppointment(rows[0]);
     },
 
     async update(id, fields) {
-        if (!mongoose.Types.ObjectId.isValid(id)) return null;
+        const numId = parseId(id);
+        if (!numId) return null;
 
         const colMap = {
-            date: 'date', time: 'time', status: 'status',
-            notes: 'notes', patientName: 'patient_name',
-            patientPhone: 'patient_phone', reason: 'reason',
+            date: 'date',
+            time: 'time',
+            status: 'status',
+            notes: 'notes',
+            patientName: 'patient_name',
+            patientPhone: 'patient_phone',
+            reason: 'reason',
         };
-        const updatePayload = {};
+        const setClauses = [];
+        const params = [];
+        let i = 1;
+
         for (const [jsKey, col] of Object.entries(colMap)) {
             if (fields[jsKey] !== undefined) {
-                updatePayload[col] = fields[jsKey];
+                setClauses.push(`${col} = $${i++}`);
+                params.push(fields[jsKey]);
             }
         }
-        if (fields.status !== undefined) {
-            updatePayload.status = fields.status;
-        }
+        if (setClauses.length === 0) return this.findById(numId);
 
-        const doc = await AppointmentModel.findByIdAndUpdate(id, updatePayload, { new: true });
-        return toCleanJson(doc);
+        setClauses.push('updated_at = NOW()');
+        params.push(numId);
+
+        const { rows } = await pool.query(
+            `UPDATE appointments SET ${setClauses.join(', ')} WHERE id = $${i} RETURNING *`,
+            params
+        );
+        return formatAppointment(rows[0]);
     },
 
     async count({ status, date, notStatus } = {}) {
-        const query = {};
-        if (status) query.status = status;
-        if (date) query.date = date;
-        if (notStatus) query.status = { $ne: notStatus };
+        const conditions = [];
+        const params = [];
+        let i = 1;
 
-        return await AppointmentModel.countDocuments(query);
+        if (status)    { conditions.push(`status = $${i++}`);  params.push(status); }
+        if (date)      { conditions.push(`date = $${i++}`);    params.push(date); }
+        if (notStatus) { conditions.push(`status != $${i++}`); params.push(notStatus); }
+
+        const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+        const { rows } = await pool.query(
+            `SELECT COUNT(*)::int AS count FROM appointments ${where}`,
+            params
+        );
+        return rows[0].count;
     },
 
     async findRecent(limit = 5) {
-        const docs = await AppointmentModel.find().sort({ created_at: -1 }).limit(limit);
-        return docs.map(toCleanJson);
+        const { rows } = await pool.query(
+            'SELECT * FROM appointments ORDER BY created_at DESC LIMIT $1',
+            [limit]
+        );
+        return rows.map(formatAppointment);
     },
-
-    // Export raw model
-    rawModel: AppointmentModel
 };
 
 module.exports = Appointment;

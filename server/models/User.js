@@ -1,96 +1,105 @@
-const mongoose = require('mongoose');
+/**
+ * User model — PostgreSQL query helpers
+ */
+const pool = require('../config/db');
 
-const userSchema = new mongoose.Schema({
-    firebase_uid: { type: String, unique: true, sparse: true },
-    name: { type: String, required: true },
-    email: { type: String, required: true, unique: true },
-    role: { type: String, default: 'user', enum: ['user', 'admin'] },
-    phone: { type: String },
-    password: { type: String, default: 'firebase-managed' }
-}, {
-    timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-    toJSON: { virtuals: true },
-    toObject: { virtuals: true }
-});
-
-// Configure Virtuals
-userSchema.virtual('id').get(function() {
-    return this._id.toHexString();
-});
-
-const UserModel = mongoose.model('User', userSchema);
-
-function toCleanJson(doc) {
-    if (!doc) return null;
-    const obj = doc.toObject();
-    obj.id = obj._id.toString();
-    return obj;
+function parseId(id) {
+    const num = Number(id);
+    return Number.isInteger(num) && num > 0 ? num : null;
 }
+
+const USER_COLUMNS = 'id, firebase_uid, name, email, role, phone, created_at, updated_at';
 
 const User = {
     async findByFirebaseUid(firebaseUid) {
-        const doc = await UserModel.findOne({ firebase_uid: firebaseUid });
-        return toCleanJson(doc);
+        if (!firebaseUid) return null;
+        const { rows } = await pool.query(
+            `SELECT ${USER_COLUMNS} FROM users WHERE firebase_uid = $1 LIMIT 1`,
+            [firebaseUid]
+        );
+        return rows[0] || null;
     },
 
     async findByEmail(email) {
-        const doc = await UserModel.findOne({ email });
-        return toCleanJson(doc);
+        if (!email) return null;
+        const { rows } = await pool.query(
+            `SELECT ${USER_COLUMNS} FROM users WHERE email = $1 LIMIT 1`,
+            [email]
+        );
+        return rows[0] || null;
     },
 
     async findById(id) {
-        if (!mongoose.Types.ObjectId.isValid(id)) return null;
-        const doc = await UserModel.findById(id);
-        return toCleanJson(doc);
+        const numId = parseId(id);
+        if (!numId) return null;
+        const { rows } = await pool.query(
+            `SELECT ${USER_COLUMNS} FROM users WHERE id = $1 LIMIT 1`,
+            [numId]
+        );
+        return rows[0] || null;
     },
 
     async upsertByFirebaseUid({ firebaseUid, email, name }) {
-        // Find existing by firebase_uid or email
-        let doc = null;
+        let existing = null;
         if (firebaseUid) {
-            doc = await UserModel.findOne({ firebase_uid: firebaseUid });
+            existing = await this.findByFirebaseUid(firebaseUid);
         }
-        if (!doc && email) {
-            doc = await UserModel.findOne({ email });
+        if (!existing && email) {
+            existing = await this.findByEmail(email);
         }
 
-        if (doc) {
-            // Update
-            if (firebaseUid) doc.firebase_uid = firebaseUid;
-            if (email) doc.email = email;
-            if (name) doc.name = name;
-            await doc.save();
-        } else {
-            // Create new
-            doc = await UserModel.create({
-                firebase_uid: firebaseUid,
-                email,
-                name,
-                role: 'user',
-                password: 'firebase-managed'
-            });
+        if (existing) {
+            const { rows } = await pool.query(
+                `UPDATE users
+                 SET firebase_uid = COALESCE($1, firebase_uid),
+                     email        = COALESCE($2, email),
+                     name         = COALESCE($3, name),
+                     updated_at   = NOW()
+                 WHERE id = $4
+                 RETURNING ${USER_COLUMNS}`,
+                [firebaseUid || null, email || null, name || null, existing.id]
+            );
+            return rows[0] || null;
         }
-        return toCleanJson(doc);
+
+        const { rows } = await pool.query(
+            `INSERT INTO users (firebase_uid, email, name, role, password)
+             VALUES ($1, $2, $3, 'user', 'firebase-managed')
+             RETURNING ${USER_COLUMNS}`,
+            [firebaseUid || null, email, name]
+        );
+        return rows[0] || null;
     },
 
     async findAll({ role } = {}) {
-        const query = role ? { role } : {};
-        const docs = await UserModel.find(query).sort({ created_at: -1 });
-        return docs.map(toCleanJson);
+        let sql = `SELECT ${USER_COLUMNS} FROM users`;
+        const params = [];
+        if (role) {
+            sql += ' WHERE role = $1';
+            params.push(role);
+        }
+        sql += ' ORDER BY created_at DESC';
+        const { rows } = await pool.query(sql, params);
+        return rows;
     },
 
     async deleteById(id) {
-        if (!mongoose.Types.ObjectId.isValid(id)) return null;
-        const doc = await UserModel.findByIdAndDelete(id);
-        return toCleanJson(doc);
+        const numId = parseId(id);
+        if (!numId) return null;
+        const { rows } = await pool.query(
+            `DELETE FROM users WHERE id = $1 RETURNING ${USER_COLUMNS}`,
+            [numId]
+        );
+        return rows[0] || null;
     },
 
     async countByRole(role) {
-        return await UserModel.countDocuments({ role });
+        const { rows } = await pool.query(
+            'SELECT COUNT(*)::int AS count FROM users WHERE role = $1',
+            [role]
+        );
+        return rows[0].count;
     },
-
-    // Export raw model for Mongoose operations (e.g. seeding)
-    rawModel: UserModel
 };
 
 module.exports = User;

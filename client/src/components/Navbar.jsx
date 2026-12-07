@@ -1,53 +1,68 @@
 import { useState, useEffect, useRef } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { signOut } from 'firebase/auth';
 import { auth } from '../services/firebase';
 import { useAuth } from '../context/AuthContext';
+import ThemeToggle from './ThemeToggle';
+import ConfirmDialog from './ConfirmDialog';
+import {
+    BuildingIcon,
+    MenuIcon,
+    XIcon,
+    AlertIcon,
+    ShieldIcon,
+    LogOutIcon,
+    ActivityIcon,
+} from './Icons';
 
 export default function Navbar() {
     const { user } = useAuth();
     const navigate = useNavigate();
-    const [faqMenuOpen, setFaqMenuOpen] = useState(false);
+    const [menuOpen, setMenuOpen] = useState(false);
+    const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
     const dropdownRef = useRef(null);
 
-    // Close the FAQ dropdown if clicked outside
     useEffect(() => {
         function handleClickOutside(event) {
             if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-                setFaqMenuOpen(false);
+                setMenuOpen(false);
             }
         }
+        function handleEscape(event) {
+            if (event.key === 'Escape') setMenuOpen(false);
+        }
         document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener('keydown', handleEscape);
         return () => {
             document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleEscape);
         };
     }, []);
 
-    const handleLogout = async () => {
-        if (window.confirm('Are you sure you want to logout?')) {
-            await signOut(auth);
-            navigate('/login');
-        }
+    const handleConfirmLogout = async () => {
+        setShowLogoutConfirm(false);
+        await signOut(auth);
+        navigate('/login');
     };
 
     return (
         <>
             <header className="site-header">
                 <div className="container nav">
-                    {/* Brand / Logo */}
-                    <div className="brand" onClick={() => navigate(user ? '/' : '/login')} style={{ cursor: 'pointer' }}>
-                        🏥 Hospital Management
-                    </div>
+                    <Link to={user ? '/' : '/login'} className="brand">
+                        <span className="brand-mark">
+                            <BuildingIcon size={18} />
+                        </span>
+                        <span>Hospital Management</span>
+                    </Link>
 
-                    {/* Desktop & Mobile Main Navigation (Only visible if logged in) */}
                     {user && (
-                        <nav className="nav-menu">
+                        <nav className="nav-menu" aria-label="Main navigation">
                             <div className="nav-links">
                                 <NavLink to="/" end>Home</NavLink>
                                 <NavLink to="/doctors">Doctors</NavLink>
                                 <NavLink to="/appointments">Appointments</NavLink>
-                                <NavLink to="/about">About Us</NavLink>
-                                <NavLink to="/contact">Contact Us</NavLink>
+                                <NavLink to="/pharmacy">Pharmacy</NavLink>
                                 {user?.role === 'admin' && (
                                     <NavLink to="/admin">Admin Panel</NavLink>
                                 )}
@@ -55,51 +70,99 @@ export default function Navbar() {
                         </nav>
                     )}
 
-                    {/* Right-aligned Navigation Actions */}
                     <div className="nav-actions">
-                        {/* Login/Logout Button */}
+                        <ThemeToggle />
+
                         {user ? (
-                            <button className="btn-logout-nav" onClick={handleLogout}>
-                                Logout
+                            <button
+                                type="button"
+                                className="btn-logout-nav"
+                                onClick={() => setShowLogoutConfirm(true)}
+                            >
+                                <LogOutIcon size={15} />
+                                <span>Logout</span>
                             </button>
                         ) : (
-                            <button className="btn-login-nav" onClick={() => navigate('/login')}>
+                            <button
+                                type="button"
+                                className="btn-login-nav"
+                                onClick={() => navigate('/login')}
+                            >
                                 Login
                             </button>
                         )}
 
-                        {/* Help & Agreements Hamburger Menu */}
                         <div className="hamburger-container" ref={dropdownRef}>
                             <button
-                                className={`hamburger-toggle${faqMenuOpen ? ' active' : ''}`}
-                                onClick={() => setFaqMenuOpen((o) => !o)}
+                                type="button"
+                                className={`hamburger-toggle${menuOpen ? ' active' : ''}`}
+                                onClick={() => setMenuOpen((o) => !o)}
                                 aria-label="Toggle Navigation Menu"
-                                aria-expanded={faqMenuOpen}
+                                aria-expanded={menuOpen}
                             >
-                                <span className="bar"></span>
-                                <span className="bar"></span>
-                                <span className="bar"></span>
+                                {menuOpen ? <XIcon size={18} /> : <MenuIcon size={18} />}
                             </button>
 
-                            {/* Dropdown / Sidebar containing FAQ, Terms, and Privacy */}
-                            {faqMenuOpen && (
+                            {menuOpen && (
                                 <>
-                                    {/* Backdrop Overlay for mobile slide-out drawer */}
-                                    <div className="hamburger-overlay" onClick={() => setFaqMenuOpen(false)} />
-                                    
-                                    <div className="hamburger-dropdown show">
-                                        <div className="dropdown-header">
-                                            <span>Help & Support</span>
-                                        </div>
-                                        
-                                        {/* FAQ (Authenticated only) */}
+                                    <div className="hamburger-overlay" onClick={() => setMenuOpen(false)} />
+                                    <div className="hamburger-dropdown" role="menu">
                                         {user && (
-                                            <NavLink 
-                                                to="/faq" 
-                                                className="dropdown-item faq-item-link"
-                                                onClick={() => setFaqMenuOpen(false)}
+                                            <div className="dropdown-mobile-nav">
+                                                <div className="dropdown-header">Navigation</div>
+                                                <NavLink to="/" end className="dropdown-item" onClick={() => setMenuOpen(false)}>Home</NavLink>
+                                                <NavLink to="/doctors" className="dropdown-item" onClick={() => setMenuOpen(false)}>Doctors</NavLink>
+                                                <NavLink to="/appointments" className="dropdown-item" onClick={() => setMenuOpen(false)}>Appointments</NavLink>
+                                                <NavLink to="/pharmacy" className="dropdown-item" onClick={() => setMenuOpen(false)}>Pharmacy</NavLink>
+                                                {user?.role === 'admin' && (
+                                                    <NavLink to="/admin" className="dropdown-item" onClick={() => setMenuOpen(false)}>Admin Panel</NavLink>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        <div className="dropdown-header">Hospital &amp; Support</div>
+
+                                        {user && (
+                                            <>
+                                                <NavLink
+                                                    to="/about"
+                                                    className="dropdown-item"
+                                                    onClick={() => setMenuOpen(false)}
+                                                >
+                                                    <span className="dropdown-icon">
+                                                        <BuildingIcon size={16} />
+                                                    </span>
+                                                    <div className="dropdown-desc-wrap">
+                                                        <span className="dropdown-item-title">About Us</span>
+                                                        <span className="dropdown-item-subtitle">Our Hospital &amp; Team</span>
+                                                    </div>
+                                                </NavLink>
+
+                                                <NavLink
+                                                    to="/contact"
+                                                    className="dropdown-item"
+                                                    onClick={() => setMenuOpen(false)}
+                                                >
+                                                    <span className="dropdown-icon">
+                                                        <ActivityIcon size={16} />
+                                                    </span>
+                                                    <div className="dropdown-desc-wrap">
+                                                        <span className="dropdown-item-title">Contact Us</span>
+                                                        <span className="dropdown-item-subtitle">Get in Touch &amp; Locations</span>
+                                                    </div>
+                                                </NavLink>
+                                            </>
+                                        )}
+
+                                        {user && (
+                                            <NavLink
+                                                to="/faq"
+                                                className="dropdown-item"
+                                                onClick={() => setMenuOpen(false)}
                                             >
-                                                <span className="dropdown-icon faq-menu-icon">❓</span>
+                                                <span className="dropdown-icon">
+                                                    <AlertIcon size={16} />
+                                                </span>
                                                 <div className="dropdown-desc-wrap">
                                                     <span className="dropdown-item-title">FAQ</span>
                                                     <span className="dropdown-item-subtitle">Frequently Asked Questions</span>
@@ -107,29 +170,45 @@ export default function Navbar() {
                                             </NavLink>
                                         )}
 
-                                        {/* Terms & Conditions (Public) */}
-                                        <NavLink 
-                                            to="/terms" 
-                                            className="dropdown-item terms-item-link"
-                                            onClick={() => setFaqMenuOpen(false)}
+                                        <NavLink
+                                            to="/terms"
+                                            className="dropdown-item"
+                                            onClick={() => setMenuOpen(false)}
                                         >
-                                            <span className="dropdown-icon terms-menu-icon">📄</span>
+                                            <span className="dropdown-icon">
+                                                <ActivityIcon size={16} />
+                                            </span>
                                             <div className="dropdown-desc-wrap">
-                                                <span className="dropdown-item-title">Terms & Conditions</span>
-                                                <span className="dropdown-item-subtitle">Rules & Agreement</span>
+                                                <span className="dropdown-item-title">Terms &amp; Conditions</span>
+                                                <span className="dropdown-item-subtitle">Rules &amp; Agreement</span>
                                             </div>
                                         </NavLink>
 
-                                        {/* Privacy Policy (Public) */}
-                                        <NavLink 
-                                            to="/privacy" 
-                                            className="dropdown-item privacy-item-link"
-                                            onClick={() => setFaqMenuOpen(false)}
+                                        <NavLink
+                                            to="/privacy"
+                                            className="dropdown-item"
+                                            onClick={() => setMenuOpen(false)}
                                         >
-                                            <span className="dropdown-icon privacy-menu-icon">🔒</span>
+                                            <span className="dropdown-icon">
+                                                <ShieldIcon size={16} />
+                                            </span>
                                             <div className="dropdown-desc-wrap">
                                                 <span className="dropdown-item-title">Privacy Policy</span>
-                                                <span className="dropdown-item-subtitle">Security & Data Usage</span>
+                                                <span className="dropdown-item-subtitle">Security &amp; Data Usage</span>
+                                            </div>
+                                        </NavLink>
+
+                                        <NavLink
+                                            to="/pharmacist-login"
+                                            className="dropdown-item"
+                                            onClick={() => setMenuOpen(false)}
+                                        >
+                                            <span className="dropdown-icon">
+                                                <ShieldIcon size={16} />
+                                            </span>
+                                            <div className="dropdown-desc-wrap">
+                                                <span className="dropdown-item-title">Pharmacist Portal</span>
+                                                <span className="dropdown-item-subtitle">Licensed Rx Verification</span>
                                             </div>
                                         </NavLink>
                                     </div>
@@ -139,6 +218,16 @@ export default function Navbar() {
                     </div>
                 </div>
             </header>
+
+            <ConfirmDialog
+                isOpen={showLogoutConfirm}
+                title="Sign Out"
+                message="Are you sure you want to logout from your account?"
+                confirmLabel="Logout"
+                variant="danger"
+                onConfirm={handleConfirmLogout}
+                onCancel={() => setShowLogoutConfirm(false)}
+            />
         </>
     );
 }

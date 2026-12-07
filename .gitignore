@@ -23,3 +23,7 @@ build/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Pharmacy private prescription uploads & OCR cache
+server/private_uploads/
+server/eng.traineddata

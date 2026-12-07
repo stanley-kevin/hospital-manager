@@ -2,23 +2,16 @@ const errorHandler = (err, req, res, next) => {
     let statusCode = res.statusCode === 200 ? 500 : res.statusCode;
     let message = err.message || 'Internal Server Error';
 
-    // Mongoose validation error
-    if (err.name === 'ValidationError') {
+    // PostgreSQL unique constraint violation
+    if (err.code === '23505') {
         statusCode = 400;
-        message = Object.values(err.errors).map(e => e.message).join(', ');
+        message = 'Duplicate record already exists';
     }
 
-    // Mongoose duplicate key
-    if (err.code === 11000) {
+    // PostgreSQL foreign key / check constraint / invalid text representation
+    if (err.code === '23503' || err.code === '23514' || err.code === '22P02' || err.code === '23502') {
         statusCode = 400;
-        const field = Object.keys(err.keyValue)[0];
-        message = `${field.charAt(0).toUpperCase() + field.slice(1)} already exists`;
-    }
-
-    // Mongoose bad ObjectId
-    if (err.name === 'CastError') {
-        statusCode = 404;
-        message = 'Resource not found';
+        message = err.detail || err.message || 'Invalid database input';
     }
 
     // JWT errors

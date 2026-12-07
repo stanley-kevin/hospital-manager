@@ -17,19 +17,19 @@ export function AuthProvider({ children }) {
             if (firebaseUser) {
                 try {
                     const idToken = await firebaseUser.getIdToken();
-                    // Sync Firebase user to MongoDB and get the DB role/id
+                    // Sync Firebase user to PostgreSQL and get the DB role/id
                     const { user: dbUser } = await Auth.syncUser(idToken);
 
                     setUser({
                         uid: firebaseUser.uid,
                         email: firebaseUser.email,
                         name: dbUser.name || firebaseUser.displayName || firebaseUser.email,
-                        role: dbUser.role,   // 'user' | 'admin' — from MongoDB
+                        role: dbUser.role,   // 'user' | 'admin' — from PostgreSQL
                         phone: dbUser.phone || '',
-                        id: dbUser.id,       // MongoDB _id — required for booking
+                        id: dbUser.id,       // PostgreSQL id — required for booking
                     });
                 } catch (err) {
-                    console.error('MongoDB sync error:', err.message);
+                    console.error('PostgreSQL sync error:', err.message);
                     // Don't silently fallback — surface the error so user knows data won't save
                     setSyncError(err.message);
                     // Still keep firebase session active but mark as unsynced (no id/role)
@@ -38,7 +38,7 @@ export function AuthProvider({ children }) {
                         email: firebaseUser.email,
                         name: firebaseUser.displayName || firebaseUser.email,
                         role: 'user',
-                        id: null,      // null id means MongoDB sync failed — booking will be blocked
+                        id: null,      // null id means PostgreSQL sync failed — booking will be blocked
                         syncFailed: true,
                     });
                 }

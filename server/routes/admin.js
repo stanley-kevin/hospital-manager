@@ -114,13 +114,8 @@ router.delete('/users/:id', protectAdmin, async (req, res, next) => {
 // @access  Admin
 router.get('/doctors', protectAdmin, async (req, res, next) => {
     try {
-        const docs = await Doctor.rawModel.find().sort({ name: 1 });
-        const cleanDocs = docs.map(d => {
-            const obj = d.toObject();
-            obj.id = obj._id.toString();
-            return obj;
-        });
-        res.json({ success: true, count: cleanDocs.length, doctors: cleanDocs });
+        const doctors = await Doctor.findAllAdmin();
+        res.json({ success: true, count: doctors.length, doctors });
     } catch (err) {
         next(err);
     }
@@ -174,13 +169,10 @@ router.put('/doctors/:id', protectAdmin, async (req, res, next) => {
 // @access  Admin
 router.delete('/doctors/:id', protectAdmin, async (req, res, next) => {
     try {
-        const doctor = await Doctor.rawModel.findById(req.params.id);
+        const doctor = await Doctor.deleteById(req.params.id);
         if (!doctor) {
             return res.status(404).json({ success: false, message: 'Doctor not found' });
         }
-        await Doctor.rawModel.findByIdAndDelete(req.params.id);
-        // Cascade delete appointments
-        await Appointment.rawModel.deleteMany({ doctor_id: req.params.id });
         res.json({ success: true, message: 'Doctor deleted successfully' });
     } catch (err) {
         next(err);
@@ -211,14 +203,8 @@ router.get('/patients/:id', protectAdmin, async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Patient not found' });
         }
 
-        const appts = await Appointment.rawModel.find({ patient_id: req.params.id }).sort({ date: -1, time: -1 });
-        const cleanAppts = appts.map(a => {
-            const obj = a.toObject();
-            obj.id = obj._id.toString();
-            return obj;
-        });
-
-        res.json({ success: true, patient, appointments: cleanAppts });
+        const appointments = await Appointment.findByPatientId(req.params.id);
+        res.json({ success: true, patient, appointments });
     } catch (err) {
         next(err);
     }
@@ -229,13 +215,11 @@ router.get('/patients/:id', protectAdmin, async (req, res, next) => {
 // @access  Admin
 router.delete('/patients/:id', protectAdmin, async (req, res, next) => {
     try {
-        const patient = await User.rawModel.findById(req.params.id);
+        const patient = await User.findById(req.params.id);
         if (!patient || patient.role !== 'user') {
             return res.status(404).json({ success: false, message: 'Patient not found' });
         }
-        await User.rawModel.findByIdAndDelete(req.params.id);
-        // Cascade delete appointments
-        await Appointment.rawModel.deleteMany({ patient_id: req.params.id });
+        await User.deleteById(req.params.id);
         res.json({ success: true, message: 'Patient deleted successfully' });
     } catch (err) {
         next(err);

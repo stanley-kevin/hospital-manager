@@ -6,6 +6,8 @@ const errorHandler = require('./middleware/errorHandler');
 // Load env vars
 dotenv.config();
 
+const pool = require('./config/db');
+
 const app = express();
 
 // ── Middleware ──────────────────────────────────────────────────────────────
@@ -14,13 +16,15 @@ app.use(cors({
         // Allow requests with no origin (like server-to-server or curl)
         if (!origin) return callback(null, true);
 
-        // Retrieve client URLs from env, split by comma, and normalize them by removing trailing slashes
-        const allowedOrigins = process.env.CLIENT_URL
+        const defaultOrigins = ['https://hospital-manager-fe.vercel.app'];
+        const envOrigins = process.env.CLIENT_URL
             ? process.env.CLIENT_URL.split(',').map(url => url.trim().replace(/\/$/, ''))
             : [];
+        const allowedOrigins = [...new Set([...defaultOrigins, ...envOrigins])];
 
-        // Always allow localhost origins, or check if the origin is in the allowed list
-        if (origin.startsWith('http://localhost:') || allowedOrigins.includes(origin)) {
+        const isLocalhost = origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:');
+
+        if ((process.env.NODE_ENV !== 'production' && isLocalhost) || allowedOrigins.includes(origin)) {
             callback(null, true);
         } else {
             console.warn(`CORS blocked request from origin: ${origin}`);
@@ -34,19 +38,33 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
-// ── Database Connection ──────────────────────────────────────────────────────
-const connectDB = require('./config/db');
-connectDB();
-
 // ── Routes ──────────────────────────────────────────────────────────────────
-app.get('/api/health', (req, res) => {
-    res.json({ success: true, status: 'OK', message: '🏥 Hospital Appointment Server is running (PostgreSQL)' });
+app.get('/api/health', async (req, res) => {
+    try {
+        await pool.query('SELECT 1');
+        res.json({
+            success: true,
+            status: 'OK',
+            database: 'PostgreSQL connected',
+            message: '🏥 Hospital Appointment Server is running (PostgreSQL)',
+        });
+    } catch (err) {
+        res.status(503).json({
+            success: false,
+            status: 'ERROR',
+            database: 'PostgreSQL unavailable',
+            message: err.message,
+        });
+    }
 });
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/doctors', require('./routes/doctors'));
 app.use('/api/appointments', require('./routes/appointments'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/pharmacy', require('./routes/pharmacy'));
+app.use('/api/pharmacy/pharmacist', require('./routes/pharmacist'));
+app.use('/api/pharmacy/manage', require('./routes/pharmacyManage'));
 
 // ── 404 ─────────────────────────────────────────────────────────────────────
 app.use((req, res) => {
@@ -56,16 +74,24 @@ app.use((req, res) => {
 // ── Global Error Handler ─────────────────────────────────────────────────────
 app.use(errorHandler);
 
-// ── Start Server ─────────────────────────────────────────────────────────────
+// ── Start Server after PostgreSQL connects ──────────────────────────────────
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-    console.log(`🚀 Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
-    console.log(`   Database:     PostgreSQL`);
-    console.log(`   Health:       http://localhost:${PORT}/api/health`);
-    console.log(`   Auth:         http://localhost:${PORT}/api/auth`);
-    console.log(`   Doctors:      http://localhost:${PORT}/api/doctors`);
-    console.log(`   Appointments: http://localhost:${PORT}/api/appointments`);
-    console.log(`   Admin:        http://localhost:${PORT}/api/admin`);
-});
+
+async function startServer() {
+    await pool.connectDB();
+    app.listen(PORT, () => {
+        console.log(`🚀 Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+        console.log(`   Database:     PostgreSQL`);
+        console.log(`   Health:       http://localhost:${PORT}/api/health`);
+        console.log(`   Auth:         http://localhost:${PORT}/api/auth`);
+        console.log(`   Doctors:      http://localhost:${PORT}/api/doctors`);
+        console.log(`   Appointments: http://localhost:${PORT}/api/appointments`);
+        console.log(`   Admin:        http://localhost:${PORT}/api/admin`);
+    });
+}
+
+if (require.main === module) {
+    startServer();
+}
 
 module.exports = app;

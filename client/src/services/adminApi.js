@@ -18,7 +18,14 @@ async function adminFetch(path, options = {}) {
     };
     const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.message || 'Request failed');
+    if (!res.ok) {
+        if (res.status === 401 && path !== '/auth/admin-login') {
+            localStorage.removeItem('adminToken');
+            localStorage.removeItem('adminUser');
+            window.location.href = '/admin-login';
+        }
+        throw new Error(data.message || 'Request failed');
+    }
     return data;
 }
 

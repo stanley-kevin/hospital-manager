@@ -1,14 +1,11 @@
 /**
- * Seed script — creates collections and populates MongoDB with initial data.
+ * Seed script — creates tables and populates PostgreSQL with initial data.
  * Run: npm run seed
  */
-const mongoose = require('mongoose');
 const dotenv = require('dotenv');
-const User = require('./models/User');
-const Doctor = require('./models/Doctor');
-const Appointment = require('./models/Appointment');
-
 dotenv.config();
+
+const pool = require('./config/db');
 
 const doctors = [
     {
@@ -22,7 +19,7 @@ const doctors = [
         rating: 4.8,
         bio: 'Expert in cardiovascular diseases with 10+ years of clinical experience.',
         availability_status: 'Available',
-        is_available: true
+        is_available: true,
     },
     {
         name: 'Dr. Rohan Kulkarni',
@@ -35,7 +32,7 @@ const doctors = [
         rating: 4.7,
         bio: 'Specialist in joint replacement and sports injuries.',
         availability_status: 'Available',
-        is_available: true
+        is_available: true,
     },
     {
         name: 'Dr. Aisha Patel',
@@ -48,7 +45,7 @@ const doctors = [
         rating: 4.6,
         bio: 'Skin care specialist with expertise in cosmetic and medical dermatology.',
         availability_status: 'Available',
-        is_available: true
+        is_available: true,
     },
     {
         name: 'Dr. Meera Singh',
@@ -61,7 +58,7 @@ const doctors = [
         rating: 4.9,
         bio: 'Leading neurologist specialising in epilepsy and movement disorders.',
         availability_status: 'Available',
-        is_available: true
+        is_available: true,
     },
     {
         name: 'Dr. Amit Kumar',
@@ -74,7 +71,7 @@ const doctors = [
         rating: 4.7,
         bio: 'Child health specialist dedicated to newborn and adolescent care.',
         availability_status: 'Available',
-        is_available: true
+        is_available: true,
     },
     {
         name: 'Dr. Priya Nair',
@@ -87,7 +84,7 @@ const doctors = [
         rating: 4.5,
         bio: 'General physician with expertise in preventive care and chronic disease management.',
         availability_status: 'Available',
-        is_available: true
+        is_available: true,
     },
 ];
 
@@ -110,27 +107,53 @@ const users = [
 
 async function seed() {
     try {
-        console.log('⏳ Connecting to MongoDB...');
-        await mongoose.connect(process.env.MONGODB_URI);
-        console.log('✅ MongoDB connected');
+        console.log('⏳ Connecting to PostgreSQL...');
+        await pool.query('SELECT 1');
+        console.log('✅ PostgreSQL connected');
 
-        // Clear existing collections using raw Mongoose models
-        await Appointment.rawModel.deleteMany({});
-        await Doctor.rawModel.deleteMany({});
-        await User.rawModel.deleteMany({});
-        console.log('🗑️  Cleared existing collections (appointments, doctors, users)');
+        await pool.initSchema();
+        console.log('📐 Tables verified / created');
 
-        // Seed users
-        const createdUsers = await User.rawModel.insertMany(users);
-        console.log(`👥 Seeded ${createdUsers.length} users`);
-        console.log('   👑 Admin:    admin@hospital.com  /  Admin@123');
-        console.log('   👤 User:     user@hospital.com   /  User@123');
+        await pool.withTransaction(async (client) => {
+            await client.query('TRUNCATE TABLE appointments, doctors, users RESTART IDENTITY CASCADE');
+            console.log('🗑️  Cleared existing tables (appointments, doctors, users)');
 
-        // Seed doctors
-        const createdDocs = await Doctor.rawModel.insertMany(doctors);
-        console.log(`👨‍⚕️  Seeded ${createdDocs.length} doctors`);
+            for (const u of users) {
+                await client.query(
+                    `INSERT INTO users (name, email, password, role, phone)
+                     VALUES ($1, $2, $3, $4, $5)`,
+                    [u.name, u.email, u.password, u.role, u.phone]
+                );
+            }
+            console.log(`👥 Seeded ${users.length} users`);
+            console.log('   👑 Admin:    admin@hospital.com  /  Admin@123');
+            console.log('   👤 User:     user@hospital.com   /  User@123');
 
-        console.log('\n✅ MongoDB seeded successfully!');
+            for (const d of doctors) {
+                await client.query(
+                    `INSERT INTO doctors
+                       (name, specialty, designation, location, experience, availability,
+                        initials, rating, bio, availability_status, is_available)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+                    [
+                        d.name,
+                        d.specialty,
+                        d.designation,
+                        d.location,
+                        d.experience,
+                        d.availability,
+                        d.initials,
+                        d.rating,
+                        d.bio,
+                        d.availability_status,
+                        d.is_available,
+                    ]
+                );
+            }
+            console.log(`👨‍⚕️  Seeded ${doctors.length} doctors`);
+        });
+
+        console.log('\n✅ PostgreSQL seeded successfully!');
         process.exit(0);
     } catch (err) {
         console.error('❌ Seeding error:', err.message);

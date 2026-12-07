@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
+import { MapPinIcon, PhoneIcon, MailIcon, ClockIcon, CheckIcon } from '../components/Icons';
 
 const initialForm = { name: '', email: '', phone: '', message: '' };
 
@@ -44,7 +46,6 @@ export default function ContactUs() {
             return;
         }
         setSubmitting(true);
-        // Open mailto to send message to hospital email
         const subject = encodeURIComponent(`Hospital Contact Form – ${form.name}`);
         const body = encodeURIComponent(
             `Name: ${form.name}\nEmail: ${form.email}\nPhone: ${form.phone}\n\nMessage:\n${form.message}`
@@ -66,11 +67,9 @@ export default function ContactUs() {
         <>
             <Navbar />
             <main id="contact-us">
-
-                {/* Hero */}
-                <section className="contact-hero">
-                    <div className="container contact-hero-inner">
-                        <span className="about-badge">📬 Contact Us</span>
+                <section className="page-hero">
+                    <div className="container page-hero-inner">
+                        <span className="page-badge">Contact Us</span>
                         <h1>We'd Love to <span className="accent">Hear From You</span></h1>
                         <p>
                             Have a question, need assistance, or want to book an appointment? Reach out to
@@ -79,23 +78,22 @@ export default function ContactUs() {
                     </div>
                 </section>
 
-                {/* Main Content */}
                 <section className="contact-section container">
                     <div className="contact-grid">
-
-                        {/* Contact Form */}
-                        <div className="contact-form-wrapper card">
+                        <div className="card">
                             <h2 className="contact-form-title">Send Us a Message</h2>
 
                             {submitted ? (
-                                <div className="contact-success">
-                                    <div className="contact-success-icon">✅</div>
-                                    <h3>Message Sent Successfully!</h3>
+                                <div className="success-content">
+                                    <div className="success-icon">
+                                        <CheckIcon size={24} />
+                                    </div>
+                                    <h3>Message Sent Successfully</h3>
                                     <p>
                                         Thank you for reaching out. Our team will review your message and
                                         respond within 24 hours during business days.
                                     </p>
-                                    <button className="btn primary" onClick={handleReset} id="send-another-btn">
+                                    <button type="button" className="btn primary" onClick={handleReset} id="send-another-btn">
                                         Send Another Message
                                     </button>
                                 </div>
@@ -137,7 +135,7 @@ export default function ContactUs() {
                                             type="tel"
                                             id="contact-phone"
                                             name="phone"
-                                            placeholder="+1 (234) 567-8900"
+                                            placeholder="+91 98765 43210"
                                             value={form.phone}
                                             onChange={handleChange}
                                             className={errors.phone ? 'input-error' : ''}
@@ -162,87 +160,77 @@ export default function ContactUs() {
 
                                     <button
                                         type="submit"
-                                        className="btn primary contact-submit-btn"
+                                        className="btn primary auth-submit"
                                         disabled={submitting}
                                         id="contact-submit-btn"
                                     >
-                                        {submitting ? (
-                                            <><span className="spinner" /> Sending…</>
-                                        ) : (
-                                            <>📨 Send Message</>
-                                        )}
+                                        {submitting ? 'Sending...' : 'Send Message'}
                                     </button>
                                 </form>
                             )}
                         </div>
 
-                        {/* Contact Details */}
-                        <div className="contact-info">
-                            <div className="contact-info-card card">
-                                <h2>Hospital Information</h2>
+                        <div className="contact-info-card card">
+                            <h2>Hospital Information</h2>
 
-                                <div className="contact-detail-item">
-                                    <div className="contact-detail-icon">📍</div>
-                                    <div>
-                                        <strong>Address</strong>
-                                        <p>
-                                            No. 121, Mudaliar Street, Loganathapuram,<br />
-                                            Sundarapuram, Coimbatore,<br />
-                                            Tamil Nadu – 641024<br />
-                                            <span style={{ color: 'var(--muted)', fontSize: '.82rem' }}>(Near Saradha Mill)</span>
-                                        </p>
-                                    </div>
+                            <div className="contact-detail-item">
+                                <div className="contact-detail-icon"><MapPinIcon size={18} /></div>
+                                <div>
+                                    <strong>Address</strong>
+                                    <p>
+                                        No. 121, Mudaliar Street, Loganathapuram,<br />
+                                        Sundarapuram, Coimbatore,<br />
+                                        Tamil Nadu – 641024<br />
+                                        <span>(Near Saradha Mill)</span>
+                                    </p>
                                 </div>
+                            </div>
 
-                                <div className="contact-detail-item">
-                                    <div className="contact-detail-icon">📞</div>
-                                    <div>
-                                        <strong>Phone Numbers</strong>
-                                        <p>
-                                            <a href="tel:+919500444478">+91 95004 44478</a> — General<br />
-                                            <a href="tel:+919994404779">+91 99944 04779</a> — Emergency
-                                        </p>
-                                    </div>
+                            <div className="contact-detail-item">
+                                <div className="contact-detail-icon"><PhoneIcon size={18} /></div>
+                                <div>
+                                    <strong>Phone Numbers</strong>
+                                    <p>
+                                        <a href="tel:+919500444478">+91 95004 44478</a> — General<br />
+                                        <a href="tel:+919994404779">+91 99944 04779</a> — Emergency
+                                    </p>
                                 </div>
+                            </div>
 
-                                <div className="contact-detail-item">
-                                    <div className="contact-detail-icon">✉️</div>
-                                    <div>
-                                        <strong>Email</strong>
-                                        <p>
-                                            <a href="mailto:astanleykevin@gmail.com">astanleykevin@gmail.com</a>
-                                        </p>
-                                    </div>
+                            <div className="contact-detail-item">
+                                <div className="contact-detail-icon"><MailIcon size={18} /></div>
+                                <div>
+                                    <strong>Email</strong>
+                                    <p>
+                                        <a href="mailto:astanleykevin@gmail.com">astanleykevin@gmail.com</a>
+                                    </p>
                                 </div>
+                            </div>
 
-                                <div className="contact-detail-item">
-                                    <div className="contact-detail-icon">🕐</div>
-                                    <div>
-                                        <strong>Working Hours</strong>
-                                        <p>
-                                            Mon – Fri: 8:00 AM – 8:00 PM<br />
-                                            Saturday: 9:00 AM – 5:00 PM<br />
-                                            <strong style={{ color: 'var(--success)' }}>Emergency: 24 / 7</strong>
-                                        </p>
-                                    </div>
+                            <div className="contact-detail-item">
+                                <div className="contact-detail-icon"><ClockIcon size={18} /></div>
+                                <div>
+                                    <strong>Working Hours</strong>
+                                    <p>
+                                        Mon – Fri: 8:00 AM – 8:00 PM<br />
+                                        Saturday: 9:00 AM – 5:00 PM<br />
+                                        <span className="accent" style={{ fontWeight: 600 }}>Emergency: 24 / 7</span>
+                                    </p>
                                 </div>
-
-
                             </div>
                         </div>
                     </div>
 
-                    {/* Google Maps Embed */}
-                    <div className="map-section">
-                        <h2 className="map-title">📍 Find Us on the Map</h2>
+                    <div>
+                        <h2 style={{ marginBottom: '1rem' }}>Find Us on the Map</h2>
                         <div className="map-wrapper">
                             <iframe
                                 id="hospital-map"
                                 title="Hospital Location Map"
                                 src="https://maps.google.com/maps?q=Sundarapuram+Coimbatore+Tamil+Nadu+641024&t=&z=15&ie=UTF8&iwloc=&output=embed"
                                 width="100%"
-                                height="400"
-                                style={{ border: 0, borderRadius: '12px' }}
+                                height="380"
+                                style={{ border: 0, display: 'block' }}
                                 allowFullScreen=""
                                 loading="lazy"
                                 referrerPolicy="no-referrer-when-downgrade"
@@ -250,13 +238,8 @@ export default function ContactUs() {
                         </div>
                     </div>
                 </section>
-
             </main>
-            <footer className="site-footer">
-                <div className="container">
-                    © {new Date().getFullYear()} Hospital Management System
-                </div>
-            </footer>
+            <Footer />
         </>
     );
 }

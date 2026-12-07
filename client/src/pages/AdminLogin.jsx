@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AdminAuth } from '../services/adminApi';
+import ThemeToggle from '../components/ThemeToggle';
+import { ShieldIcon, AlertIcon } from '../components/Icons';
 
 export default function AdminLogin() {
     const navigate = useNavigate();
@@ -28,19 +30,22 @@ export default function AdminLogin() {
     };
 
     return (
-        <div className="admin-login-bg">
-            <div className="admin-login-card">
-                {/* Header */}
-                <div className="admin-login-header">
-                    <div className="admin-login-icon">🛡️</div>
+        <div className="auth-page">
+            <div className="auth-theme-bar">
+                <ThemeToggle />
+            </div>
+
+            <div className="auth-card">
+                <div className="auth-header">
+                    <div className="auth-logo auth-logo--admin">
+                        <ShieldIcon size={24} />
+                    </div>
                     <h1>Admin Portal</h1>
                     <p>Hospital Management System</p>
                 </div>
 
-
-
-                <form className="admin-login-form" onSubmit={handleSubmit}>
-                    <div className="al-form-group">
+                <form className="auth-form" onSubmit={handleSubmit}>
+                    <div className="form-group">
                         <label htmlFor="al-email">Admin Email</label>
                         <input
                             id="al-email"
@@ -54,7 +59,7 @@ export default function AdminLogin() {
                         />
                     </div>
 
-                    <div className="al-form-group">
+                    <div className="form-group">
                         <label htmlFor="al-password">Password</label>
                         <input
                             id="al-password"
@@ -69,22 +74,19 @@ export default function AdminLogin() {
                     </div>
 
                     {error && (
-                        <div className="al-error">
-                            <span>⚠️</span> {error}
+                        <div className="error-message" role="alert">
+                            <AlertIcon size={16} />
+                            <span>{error}</span>
                         </div>
                     )}
 
-                    <button type="submit" className="al-submit-btn" disabled={loading}>
-                        {loading ? (
-                            <span className="al-spinner">⏳ Verifying...</span>
-                        ) : (
-                            <>🔐 Admin Sign In</>
-                        )}
+                    <button type="submit" className="btn primary auth-submit" disabled={loading}>
+                        {loading ? 'Verifying...' : 'Admin Sign In'}
                     </button>
                 </form>
 
-                <div className="al-back-link">
-                    <a href="/login">← Back to User Login</a>
+                <div className="auth-footer-link">
+                    <Link to="/login">&larr; Back to User Login</Link>
                 </div>
             </div>
         </div>

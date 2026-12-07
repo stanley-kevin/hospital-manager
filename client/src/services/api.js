@@ -33,7 +33,7 @@ export async function apiFetch(path, options = {}) {
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 export const Auth = {
-    // Sync Firebase user to MongoDB — call after Firebase login
+    // Sync Firebase user to PostgreSQL — call after Firebase login
     syncUser: async (idToken) =>
         apiFetch('/auth/firebase-sync', {
             method: 'POST',

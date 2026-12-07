@@ -81,10 +81,10 @@ Here is a summary of the key fixes and improvements implemented in the system:
    - Added auto-population displaying the selected doctor's department and specialization.
    - Added backend validation preventing scheduling appointments for inactive/unavailable doctors.
 
-3. **MongoDB Storage**:
-   - Enabled storing patient email directly inside MongoDB appointments.
+3. **PostgreSQL Storage**:
+   - Enabled storing patient email directly inside PostgreSQL appointments.
    - Fixed naming translation issues between backend database models and the frontend, resolving the bug where doctor names did not show up in the "My Appointments" screen.
 
 4. **Admin Panel Synchronization**:
-   - Stored and updated added/edited/deleted doctor accounts dynamically in MongoDB.
+   - Stored and updated added/edited/deleted doctor accounts dynamically in PostgreSQL.
    - Synced doctor status changes instantly across the Doctor Search, Doctor filters, and Booking options without manual edits.
