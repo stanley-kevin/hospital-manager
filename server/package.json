@@ -6,12 +6,15 @@
     "scripts": {
         "start": "node index.js",
         "dev": "nodemon index.js",
-        "seed": "node seed.js"
+        "seed": "node seed.js",
+        "db:push": "drizzle-kit push",
+        "db:seed": "node db/seedDrizzle.js"
     },
     "dependencies": {
         "bcryptjs": "^2.4.3",
         "cors": "^2.8.6",
         "dotenv": "^16.3.1",
+        "drizzle-orm": "^0.45.4",
         "express": "^4.18.2",
         "express-validator": "^7.0.1",
         "firebase-admin": "^13.6.1",
@@ -23,6 +26,7 @@
         "tesseract.js": "^7.0.0"
     },
     "devDependencies": {
+        "drizzle-kit": "^0.31.11",
         "nodemon": "^3.0.2"
     }
 }
