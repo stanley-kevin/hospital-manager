@@ -16,7 +16,10 @@ app.use(cors({
         // Allow requests with no origin (like server-to-server or curl)
         if (!origin) return callback(null, true);
 
-        const defaultOrigins = ['https://hospital-manager-fe.vercel.app'];
+        const defaultOrigins = [
+            'https://hospital-manager-fe.vercel.app',
+            'https://hospital-management-tbjv.onrender.com',
+        ];
         const envOrigins = process.env.CLIENT_URL
             ? process.env.CLIENT_URL.split(',').map(url => url.trim().replace(/\/$/, ''))
             : [];
@@ -24,7 +27,7 @@ app.use(cors({
 
         const isLocalhost = origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:');
 
-        if ((process.env.NODE_ENV !== 'production' && isLocalhost) || allowedOrigins.includes(origin)) {
+        if (isLocalhost || allowedOrigins.includes(origin)) {
             callback(null, true);
         } else {
             console.warn(`CORS blocked request from origin: ${origin}`);
